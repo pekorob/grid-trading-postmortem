@@ -1,4 +1,4 @@
-"""Post the daily log to a Telegram channel via the Bot API.
+﻿"""Post the daily log to a Telegram channel via the Bot API.
 
 Setup (once):
   1. Create a bot with @BotFather, copy the token.
@@ -39,7 +39,7 @@ def read_token(path: str | None) -> str:
     if token:
         return token
     if path and os.path.exists(path):
-        return open(path, encoding="utf-8").read().strip()
+        return open(path, encoding="utf-8-sig").read().strip()
     raise SystemExit("нет токена: укажи --token-file или переменную TELEGRAM_BOT_TOKEN")
 
 
@@ -50,7 +50,7 @@ def read_chat(arg: str) -> str:
         return os.environ["TELEGRAM_CHAT_ID"]
     path = os.path.join(ROOT, "..", "telegram_chat.txt")
     if os.path.exists(path):
-        return open(path, encoding="utf-8").read().strip()
+        return open(path, encoding="utf-8-sig").read().strip()
     return ""
 
 
