@@ -1,4 +1,4 @@
-﻿# Grid Trading: a live forward test
+# Grid Trading: a live forward test
 
 A grid bot for Binance spot, running on paper money with a configuration that was frozen before the
 first trade. There is no backtest in this repository. The whole point is to measure the strategy on
@@ -54,6 +54,11 @@ criteria were set before the result was known.
 | Max drawdown | −2.94% |
 | t-statistic on daily alpha | **1.09** |
 
+![Trades on BNB/ETH](docs/figures/live_trades.png)
+
+*Seven buys, nine sells. The dashed lines are the average entry and the average exit: the red line
+sits above the green one, which is the entire mechanism — and, when a trend arrives, the entire risk.*
+
 ## Status: inconclusive, and it should be
 
 `t = 1.09` is not evidence of anything. 54% of the entire alpha came from a single day, and at the
@@ -76,7 +81,8 @@ cannot be rationalised after the fact.
 ```bash
 pip install -r requirements.txt
 python tools/forward_test.py --pair BNBETH   # continues the paper test
-python tools/plot_live.py                    # re-renders the chart above
+python tools/plot_live.py                    # re-renders the equity chart
+python tools/plot_trades.py --pair BNBETH    # re-renders the trade chart
 ```
 
 `results/live_daily.csv` holds the daily record, `results/live_trades.csv` every fill.
@@ -84,13 +90,15 @@ python tools/plot_live.py                    # re-renders the chart above
 ## What is in the box
 
 ```
-src/fetch.py          — cached kline downloader
-src/strategies.py     — the band ladder and the portfolio accounting
-src/metrics.py        — drawdown, alpha vs hold, variance ratio
-tools/forward_test.py — the daily paper test
-tools/plot_live.py    — renders the chart above from the live data
-tools/fetch_history.py— parallel downloader for longer histories
-results/              — the live record (daily equity, fills, frozen config)
+src/fetch.py           — cached kline downloader
+src/strategies.py      — the band ladder and the portfolio accounting
+src/metrics.py         — drawdown, alpha vs hold, variance ratio
+tools/forward_test.py  — the daily paper test
+tools/plot_live.py     — equity curve against holding
+tools/plot_trades.py   — every fill plotted on the price
+tools/fetch_history.py — parallel downloader for longer histories
+results/               — the live record (daily equity, fills, frozen config)
+docs/figures/          — the two charts above
 ```
 
 ## What I expect to learn
