@@ -1,16 +1,18 @@
-﻿"""Post the daily log to a Telegram channel via the Bot API.
+"""Post the daily log to a Telegram channel via the Bot API.
+
+Sends one message with two charts (trades with the armed levels + equity vs
+holding) and the text as the caption.
 
 Setup (once):
   1. Create a bot with @BotFather, copy the token.
   2. Add the bot to your channel as an administrator with "Post messages".
   3. Put the token into a file OUTSIDE this repository, e.g.
          C:\\Users\\you\\telegram_token.txt
-     or export TELEGRAM_BOT_TOKEN.
   4. Channel id is either @username (public channel) or a number like -1001234567890.
 
 Usage:
-    python tools/post_to_telegram.py --chat @one_bot_90_days --dry-run
-    python tools/post_to_telegram.py --chat @one_bot_90_days
+    python tools/post_to_telegram.py --dry-run
+    python tools/post_to_telegram.py
 
 The token is never written to the repository.
 """
@@ -54,40 +56,63 @@ def read_chat(arg: str) -> str:
     return ""
 
 
+def _post(token: str, method: str, data: bytes, headers: dict) -> dict:
+    req = urllib.request.Request(API.format(token=token, method=method), data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        print("Telegram вернул ошибку:", e.code, e.read().decode("utf-8", "replace")[:300])
+        raise SystemExit(1)
+
+
 def send_text(token: str, chat: str, text: str) -> dict:
-    data = json.dumps({"chat_id": chat, "text": text, "parse_mode": "HTML",
-                       "disable_web_page_preview": True}).encode()
-    req = urllib.request.Request(API.format(token=token, method="sendMessage"), data=data,
-                                 headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read())
+    payload = {"chat_id": chat, "text": text, "parse_mode": "HTML",
+               "disable_web_page_preview": True}
+    return _post(token, "sendMessage", json.dumps(payload).encode(),
+                 {"Content-Type": "application/json"})
 
 
-def send_photo(token: str, chat: str, image_path: str, caption: str) -> dict:
+def _multipart(token: str, method: str, fields: dict, files: dict) -> dict:
+    """files: {field_name: path}"""
     boundary = uuid.uuid4().hex
     body = bytearray()
-
-    def field(name: str, value: str):
+    for name, value in fields.items():
         body.extend(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n"
                     f"{value}\r\n".encode())
+    for name, path in files.items():
+        ctype = mimetypes.guess_type(path)[0] or "image/png"
+        fname = os.path.basename(path)
+        body.extend(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"; "
+                    f"filename=\"{fname}\"\r\nContent-Type: {ctype}\r\n\r\n".encode())
+        with open(path, "rb") as fh:
+            body.extend(fh.read())
+        body.extend(b"\r\n")
+    body.extend(f"--{boundary}--\r\n".encode())
+    return _post(token, method, bytes(body),
+                 {"Content-Type": f"multipart/form-data; boundary={boundary}"})
 
-    field("chat_id", chat)
-    field("caption", caption)
-    field("parse_mode", "HTML")
 
-    ctype = mimetypes.guess_type(image_path)[0] or "image/png"
-    fname = os.path.basename(image_path)
-    body.extend(f"--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; "
-                f"filename=\"{fname}\"\r\nContent-Type: {ctype}\r\n\r\n".encode())
-    with open(image_path, "rb") as fh:
-        body.extend(fh.read())
-    body.extend(f"\r\n--{boundary}--\r\n".encode())
+def send_photo(token: str, chat: str, image: str, caption: str) -> dict:
+    return _multipart(token, "sendPhoto",
+                      {"chat_id": chat, "caption": caption, "parse_mode": "HTML"},
+                      {"photo": image})
 
-    req = urllib.request.Request(
-        API.format(token=token, method="sendPhoto"), data=bytes(body),
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read())
+
+def send_album(token: str, chat: str, images: list[str], caption: str) -> dict:
+    """One message, several photos; the caption goes on the first."""
+    media = []
+    files = {}
+    for i, path in enumerate(images):
+        item = {"type": "photo", "media": f"attach://photo{i}"}
+        if i == 0:
+            item["caption"] = caption
+            item["parse_mode"] = "HTML"
+        media.append(item)
+        files[f"photo{i}"] = path
+    return _multipart(token, "sendMediaGroup",
+                      {"chat_id": chat, "media": json.dumps(media, ensure_ascii=False)},
+                      files)
 
 
 def main():
@@ -95,7 +120,8 @@ def main():
     ap.add_argument("--results", default=os.path.join(ROOT, "results"))
     ap.add_argument("--token-file", default=os.path.join(ROOT, "..", "telegram_token.txt"))
     ap.add_argument("--chat", default=os.environ.get("TELEGRAM_CHAT_ID", ""))
-    ap.add_argument("--photo", default=os.path.join(ROOT, "docs", "figures", "live_equity.png"))
+    ap.add_argument("--trades-photo", default=os.path.join(ROOT, "docs", "figures", "live_trades.png"))
+    ap.add_argument("--equity-photo", default=os.path.join(ROOT, "docs", "figures", "live_equity.png"))
     ap.add_argument("--no-photo", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -103,10 +129,13 @@ def main():
     post = build_post(args.results)
     chat = read_chat(args.chat)
 
+    images = [] if args.no_photo else [p for p in (args.trades_photo, args.equity_photo)
+                                       if os.path.exists(p)]
+
     if args.dry_run:
         print("--- будет отправлено ---")
         print(post)
-        print("--- фото:", "нет" if args.no_photo else os.path.normpath(args.photo))
+        print("--- фото:", ", ".join(os.path.basename(p) for p in images) or "нет")
         if not chat:
             print("--- chat не задан, при реальной отправке будет ошибка")
         return
@@ -117,16 +146,17 @@ def main():
 
     token = read_token(args.token_file)
 
-    try:
-        use_photo = not args.no_photo and os.path.exists(args.photo)
-        resp = (send_photo(token, chat, args.photo, post) if use_photo
-                else send_text(token, chat, post))
-    except urllib.error.HTTPError as e:
-        print("Telegram вернул ошибку:", e.code, e.read().decode("utf-8", "replace")[:400])
-        raise SystemExit(1)
+    if len(images) >= 2:
+        resp = send_album(token, chat, images, post)
+        kind = f"альбом из {len(images)} фото"
+    elif len(images) == 1:
+        resp = send_photo(token, chat, images[0], post)
+        kind = "фото + подпись"
+    else:
+        resp = send_text(token, chat, post)
+        kind = "текст"
 
     if resp.get("ok"):
-        kind = "фото + подпись" if not args.no_photo else "текст"
         print(f"отправлено ({kind}) в {chat}")
     else:
         print("не отправлено:", resp)

@@ -1,4 +1,4 @@
-"""Render the live trades on the price chart.
+﻿"""Render the live trades on the price chart.
 
 Two panels: the whole test period, and the busiest week zoomed in so every fill
 is visible. Green triangles are buys, red are sells, dashed lines are the average
@@ -9,6 +9,7 @@ entry and exit price.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 
@@ -48,10 +49,13 @@ def load(pair, results):
     return bars, trades
 
 
-def panel(dr, ts, px, trades, box, fmt, title="", zoom=False):
+def panel(dr, ts, px, trades, box, fmt, title="", zoom=False, levels=None):
     x0, y0, w, h = box
     n = len(px)
     lo, hi = float(px.min()), float(px.max())
+    if levels:
+        lo = min(lo, min(l[0] for l in levels))
+        hi = max(hi, max(l[0] for l in levels))
     pad = (hi - lo) * 0.10
     lo -= pad
     hi += pad
@@ -100,6 +104,16 @@ def panel(dr, ts, px, trades, box, fmt, title="", zoom=False):
             y = fy(float(np.mean(vals)))
             for xx in range(x0, x0 + w, 14):
                 dr.line([(xx, y), (xx + 7, y)], fill=col, width=2)
+
+    # armed levels: published before they trigger
+    if levels:
+        fl = font(19, True)
+        for price, label, col in levels:
+            y = fy(price)
+            for xx in range(x0, x0 + w, 18):
+                dr.line([(xx, y), (xx + 10, y)], fill=col, width=3)
+            dr.text((x0 + 10, y - 28), label, font=fl, fill=col)
+
     if title:
         dr.text((x0, y0 - 34), title, font=font(26, True), fill=(40, 40, 40))
 
@@ -116,6 +130,13 @@ def main():
     px = bars["close"].to_numpy(float)
     n = len(px)
 
+    levels = None
+    lv_path = os.path.join(args.results, "live_levels.json")
+    if os.path.exists(lv_path):
+        lv = json.load(open(lv_path, encoding="utf-8"))
+        levels = [(lv["next_buy"], f"BUY {lv['next_buy']:.4f}", GREEN),
+                  (lv["next_sell"], f"SELL {lv['next_sell']:.4f}", RED)]
+
     zoom = min(7 * 1440, n)
     best, best_cnt = 0, -1
     for s in range(0, max(n - zoom, 1), 240):
@@ -127,14 +148,14 @@ def main():
     dr = ImageDraw.Draw(img)
     dr.text((90, 16), f"{args.pair}: where the grid bought and where it sold",
             font=font(32, True), fill=(20, 20, 20))
-    panel(dr, ts, px, trades, (90, 96, W - 150, 560), "%d.%m", "whole test period")
+    panel(dr, ts, px, trades, (90, 96, W - 150, 560), "%d.%m", "whole test period", levels=levels)
 
     y = 700
     dr.polygon([(120, y + 4), (110, y + 20), (130, y + 20)], fill=GREEN)
     dr.text((142, y), f"BUY ({int((trades['side'] == 'BUY').sum())})", font=font(22), fill=(20, 20, 20))
     dr.polygon([(340, y + 20), (330, y + 4), (350, y + 4)], fill=RED)
     dr.text((362, y), f"SELL ({int((trades['side'] == 'SELL').sum())})", font=font(22), fill=(20, 20, 20))
-    dr.text((560, y), "dashed lines: average buy and average sell price",
+    dr.text((560, y), "thick dashes - levels armed now; thin - average entry and exit",
             font=font(22), fill=(90, 90, 90))
 
     t0 = pd.Timestamp(ts[best], unit="ms")
