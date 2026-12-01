@@ -1,4 +1,4 @@
-# Grid Trading: a live forward test
+﻿# Grid Trading: a live forward test
 
 A grid bot for Binance spot, running on paper money with a configuration that was frozen before the
 first trade. There is no backtest in this repository. The whole point is to measure the strategy on
@@ -59,6 +59,24 @@ criteria were set before the result was known.
 *Seven buys, nine sells. The dashed lines are the average entry and the average exit: the red line
 sits above the green one, which is the entire mechanism — and, when a trend arrives, the entire risk.*
 
+## In which currency?
+
+A headline return without a unit is meaningless. The same trades measured in three numéraires
+(from the first daily close, so a few tenths below the headline):
+
+| Currency | Bot | Hold 50/50 | Alpha |
+|---|---|---|---|
+| **ETH** | **+4.11%** | +2.65% | +1.46 pp |
+| **BNB** | **−1.12%** | −2.51% | +1.39 pp |
+| **USD** | **−21.16%** | −22.26% | +1.10 pp |
+
+Over the same month ETH fell 24% against the dollar, so in dollar terms both the bot and the
+benchmark lost about a fifth of their value. A BNB/ETH grid is neutral to BNB *versus* ETH — it is
+not neutral to crypto *versus* cash, and it does nothing to protect against a market-wide decline.
+
+What survives the change of unit is the alpha: +1.5 / +1.4 / +1.1 pp. That is the only number that
+measures the strategy rather than the market.
+
 ## Status: inconclusive, and it should be
 
 `t = 1.09` is not evidence of anything. 54% of the entire alpha came from a single day, and at the
@@ -83,6 +101,7 @@ pip install -r requirements.txt
 python tools/forward_test.py --pair BNBETH   # continues the paper test
 python tools/plot_live.py                    # re-renders the equity chart
 python tools/plot_trades.py --pair BNBETH    # re-renders the trade chart
+python tools/numeraire.py                    # same result in ETH, BNB and USD
 ```
 
 `results/live_daily.csv` holds the daily record, `results/live_trades.csv` every fill.
@@ -96,6 +115,7 @@ src/metrics.py         — drawdown, alpha vs hold, variance ratio
 tools/forward_test.py  — the daily paper test
 tools/plot_live.py     — equity curve against holding
 tools/plot_trades.py   — every fill plotted on the price
+tools/numeraire.py     — the same return in ETH, BNB and USD
 tools/fetch_history.py — parallel downloader for longer histories
 results/               — the live record (daily equity, fills, frozen config)
 docs/figures/          — the two charts above
