@@ -105,6 +105,21 @@ def main():
                  columns=["t", "side", "price", "qty"]).to_csv(
         os.path.join(args.out, "live_trades.csv"), index=False)
 
+    # current ladder state: the levels that are armed for the next bar
+    levels = {
+        "date": str(pd.to_datetime(bars["t"].iloc[-1], unit="ms").date()),
+        "price": round(float(prices[-1]), 8),
+        "base": round(float(res.base), 8),
+        "depth": int(res.depth),
+        "width_pct": round(float(res.width) * 100, 2),
+        "next_buy": round(float(res.next_buy), 8),
+        "next_sell": round(float(res.next_sell), 8),
+    }
+    with open(os.path.join(args.out, "live_levels.json"), "w", encoding="utf-8") as fh:
+        json.dump(levels, fh, ensure_ascii=False, indent=2)
+    print(f"  levels: buy {levels['next_buy']:.4f} / sell {levels['next_sell']:.4f} "
+          f"(band {levels['width_pct']:.1f}%)")
+
     days = (bars["t"].iloc[-1] - state["created"]) / 86400000
     print(f"{args.pair}: {days:.1f} days, {len(bars)} bars, {len(res.trades)} trades")
     print(f"  bot   {res.final:.4f} ({(res.final-1)*100:+.2f}%)")

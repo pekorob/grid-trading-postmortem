@@ -1,4 +1,4 @@
-"""Three grid implementations, sharing one portfolio accounting model.
+﻿"""Three grid implementations, sharing one portfolio accounting model.
 
 All strategies start from a 50/50 portfolio (half quote, half base) and trade a
 fixed fraction of current equity per fill. Fees are charged on every fill.
@@ -18,6 +18,11 @@ class Result:
     trades: list = field(default_factory=list)   # (bar index, side, price, qty)
     eth: float = 0.0
     bnb: float = 0.0
+    base: float = 0.0
+    depth: int = 0
+    width: float = 0.0
+    next_buy: float = 0.0
+    next_sell: float = 0.0
 
     @property
     def final(self) -> float:
@@ -142,7 +147,9 @@ def band_ladder(prices: np.ndarray, widths=(0.01, 0.02, 0.03, 0.04),
                 depth = 0 if depth == len(widths) - 1 else depth + 1
         equity[i] = pf.equity(p)
 
-    return Result(equity, trades, pf.eth, pf.bnb)
+    return Result(equity, trades, pf.eth, pf.bnb, base=base, depth=depth,
+                  width=widths[depth], next_buy=base * (1 - widths[depth]),
+                  next_sell=base * (1 + widths[depth]))
 
 
 def static_grid(prices: np.ndarray, step: float = 0.005, levels: int = 6,

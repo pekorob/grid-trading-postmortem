@@ -1,4 +1,4 @@
-"""Build the daily Telegram post from the live test log.
+﻿"""Build the daily Telegram post from the live test log.
 
     python tools/daily_post.py              # print to stdout
     python tools/daily_post.py --save       # also write results/post.txt
@@ -8,6 +8,7 @@ The text is ready for Telegram with parse_mode=HTML.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 
 import pandas as pd
@@ -51,6 +52,18 @@ def build_post(results: str) -> str:
     else:
         lines.append("Сегодня сделок не было")
     lines.append(f"Всего сделок: {len(trades)}")
+
+    # the armed ladder: published before it triggers
+    lv_path = os.path.join(results, "live_levels.json")
+    if os.path.exists(lv_path):
+        lv = json.load(open(lv_path, encoding="utf-8"))
+        price = lv["price"]
+        buy_pct = (lv["next_buy"] / price - 1) * 100
+        sell_pct = (lv["next_sell"] / price - 1) * 100
+        lines.append("")
+        lines.append(f"<b>Следующие уровни</b> (полоса {lv['width_pct']:.1f}%):")
+        lines.append(f"🟢 BUY {lv['next_buy']:.4f}  ({buy_pct:+.1f}%)")
+        lines.append(f"🔴 SELL {lv['next_sell']:.4f}  ({sell_pct:+.1f}%)")
 
     if dd < -0.05:
         lines += ["", f"Просадка от пика: {dd:.1f}%"]
