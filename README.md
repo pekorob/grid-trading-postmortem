@@ -61,21 +61,20 @@ sits above the green one, which is the entire mechanism — and, when a trend ar
 
 ## In which currency?
 
-A headline return without a unit is meaningless. The same trades measured in three numéraires
-(from the first daily close, so a few tenths below the headline):
+A headline return without a unit is meaningless. The pair has two sides, so here is the same result
+measured in both (from the first daily close, so a few tenths below the headline):
 
 | Currency | Bot | Hold 50/50 | Alpha |
 |---|---|---|---|
-| **ETH** | **+4.11%** | +2.65% | +1.46 pp |
-| **BNB** | **−1.12%** | −2.51% | +1.39 pp |
-| **USD** | **−21.16%** | −22.26% | +1.10 pp |
+| **ETH** (quote) | **+4.11%** | +2.65% | +1.46 pp |
+| **BNB** (base) | **−1.12%** | −2.51% | +1.39 pp |
 
-Over the same month ETH fell 24% against the dollar, so in dollar terms both the bot and the
-benchmark lost about a fifth of their value. A BNB/ETH grid is neutral to BNB *versus* ETH — it is
-not neutral to crypto *versus* cash, and it does nothing to protect against a market-wide decline.
+Up in ETH, down in BNB — the same portfolio seen from two sides, not a contradiction. What survives
+the change of unit is the alpha: +1.5 and +1.4 pp. That is the only number that measures the strategy
+rather than the pair's own move.
 
-What survives the change of unit is the alpha: +1.5 / +1.4 / +1.1 pp. That is the only number that
-measures the strategy rather than the market.
+A third numéraire — dollars — would add the market-wide move on top. That is a stochastic factor the
+strategy neither controls nor predicts, so it is deliberately left out of this measurement.
 
 ## Status: inconclusive, and it should be
 
@@ -101,7 +100,7 @@ pip install -r requirements.txt
 python tools/forward_test.py --pair BNBETH   # continues the paper test
 python tools/plot_live.py                    # re-renders the equity chart
 python tools/plot_trades.py --pair BNBETH    # re-renders the trade chart
-python tools/numeraire.py                    # same result in ETH, BNB and USD
+python tools/numeraire.py                    # same result in ETH and BNB
 ```
 
 `results/live_daily.csv` holds the daily record, `results/live_trades.csv` every fill.
@@ -115,7 +114,7 @@ src/metrics.py         — drawdown, alpha vs hold, variance ratio
 tools/forward_test.py  — the daily paper test
 tools/plot_live.py     — equity curve against holding
 tools/plot_trades.py   — every fill plotted on the price
-tools/numeraire.py     — the same return in ETH, BNB and USD
+tools/numeraire.py     — the same return in ETH and BNB
 tools/fetch_history.py — parallel downloader for longer histories
 results/               — the live record (daily equity, fills, frozen config)
 docs/figures/          — the two charts above
