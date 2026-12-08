@@ -1,4 +1,4 @@
-"""Post the daily log to a Telegram channel via the Bot API.
+﻿"""Post the daily log to a Telegram channel via the Bot API.
 
 Sends one message with two charts (trades with the armed levels + equity vs
 holding) and the text as the caption.
@@ -23,6 +23,7 @@ import json
 import mimetypes
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -56,14 +57,33 @@ def read_chat(arg: str) -> str:
     return ""
 
 
-def _post(token: str, method: str, data: bytes, headers: dict) -> dict:
-    req = urllib.request.Request(API.format(token=token, method=method), data=data, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=90) as r:
-            return json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        print("Telegram вернул ошибку:", e.code, e.read().decode("utf-8", "replace")[:300])
-        raise SystemExit(1)
+def _post(token: str, method: str, data: bytes, headers: dict,
+          attempts: int = 8, delay: float = 15.0) -> dict:
+    """Retry on network errors: the scheduled run often starts before Wi-Fi is up."""
+    last = "нет попыток"
+    for attempt in range(1, attempts + 1):
+        try:
+            req = urllib.request.Request(API.format(token=token, method=method),
+                                         data=data, headers=headers)
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", "replace")
+            if e.code != 429 and e.code < 500:
+                print("Telegram вернул ошибку:", e.code, body[:300])
+                raise SystemExit(1)
+            last = f"HTTP {e.code} {body[:200]}"
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last = str(e)[:200]
+
+        if attempt < attempts:
+            print(f"попытка {attempt}/{attempts} не удалась: {last}. "
+                  f"повтор через {delay:.0f} с", flush=True)
+            time.sleep(delay)
+            delay = min(delay * 2, 120)
+
+    print(f"не удалось отправить за {attempts} попыток: {last}")
+    raise SystemExit(1)
 
 
 def send_text(token: str, chat: str, text: str) -> dict:
